@@ -24,8 +24,22 @@ export async function apiFetch(
     }
   }
 
-  return fetch(`${BACKEND_URL}${path}`, {
+  const res = await fetch(`${BACKEND_URL}${path}`, {
     ...options,
     headers,
   });
+
+  // The account was signed in on another device: tell SessionGuard to sign this one out.
+  if (res.status === 401 && typeof window !== "undefined") {
+    const body = await res.clone().json().catch(() => null);
+    if (body?.code === SESSION_REPLACED_CODE) {
+      window.dispatchEvent(new CustomEvent(SESSION_REPLACED_EVENT, { detail: body.error }));
+    }
+  }
+
+  return res;
 }
+
+// Must match SingleSessionMiddleware.ReplacedCode in the backend.
+export const SESSION_REPLACED_CODE = "session_replaced";
+export const SESSION_REPLACED_EVENT = "vss:session-replaced";
